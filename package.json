@@ -1,0 +1,37 @@
+{
+  "name": "@agustinrhcp/elm-fluent",
+  "version": "0.1.0",
+  "description": "Generate Elm locale modules from Fluent (.ftl) translation files",
+  "bin": {
+    "elm-fluent": "bin/elm-fluent.js"
+  },
+  "files": [
+    "bin",
+    "generator/dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "cd generator && npx elm make src/Main.elm --optimize --output=dist/elm.js",
+    "test": "cd generator && npx elm-test",
+    "prepublishOnly": "npm run build"
+  },
+  "devDependencies": {
+    "elm": "0.19.1-6",
+    "elm-test": "0.19.1-revision17"
+  },
+  "keywords": [
+    "elm",
+    "fluent",
+    "ftl",
+    "i18n",
+    "l10n",
+    "localization",
+    "codegen"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agustinrhcp/elm-fluent.git"
+  },
+  "author": "agustinrhcp",
+  "license": "BSD-3-Clause"
+}
