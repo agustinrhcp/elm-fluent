@@ -1,4 +1,4 @@
-module Demo exposing (combined, greeting, main, personalized)
+module Demo exposing (combined, gendered, greeting, main, personalized, pluralized)
 
 import Fluent
 import Locale
@@ -18,6 +18,16 @@ personalized =
 combined : String
 combined =
     Fluent.concat ' ' [ Locale.hello, Locale.kitten ] English.locale
+
+
+pluralized : String
+pluralized =
+    Locale.emails 3 English.locale
+
+
+gendered : String
+gendered =
+    Locale.gender "female" English.locale
 
 
 main : Program () () ()

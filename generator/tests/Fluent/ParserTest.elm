@@ -195,5 +195,41 @@ suite =
                                         , Fluent.Placeable <| Fluent.Quoted "world"
                                         ]
                             )
+            , test "select expression with plural categories" <|
+                \_ ->
+                    Fluent.parse "emails = { $count ->\n    [one] You have one.\n   *[other] You have many.\n}"
+                        |> Expect.equal
+                            (Ok <|
+                                List.singleton <|
+                                    Fluent.Message "emails"
+                                        [ Fluent.Placeable <|
+                                            Fluent.Select (Fluent.VariableReference "count")
+                                                [ Fluent.Variant (Fluent.IdentKey "one") [ Fluent.Text "You have one." ] False
+                                                , Fluent.Variant (Fluent.IdentKey "other") [ Fluent.Text "You have many." ] True
+                                                ]
+                                        ]
+                            )
+            , test "select expression with number key and inner placeable" <|
+                \_ ->
+                    Fluent.parse "emails = { $count ->\n    [0] No emails.\n   *[other] { $count } emails.\n}"
+                        |> Expect.equal
+                            (Ok <|
+                                List.singleton <|
+                                    Fluent.Message "emails"
+                                        [ Fluent.Placeable <|
+                                            Fluent.Select (Fluent.VariableReference "count")
+                                                [ Fluent.Variant (Fluent.NumberKey "0") [ Fluent.Text "No emails." ] False
+                                                , Fluent.Variant (Fluent.IdentKey "other")
+                                                    [ Fluent.Placeable (Fluent.VariableReference "count")
+                                                    , Fluent.Text " emails."
+                                                    ]
+                                                    True
+                                                ]
+                                        ]
+                            )
+            , test "select with no default fails" <|
+                \_ ->
+                    Fluent.parse "emails = { $count ->\n    [one] One.\n    [other] Many.\n}"
+                        |> Expect.err
             ]
         ]

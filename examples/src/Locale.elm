@@ -1,4 +1,4 @@
-module Locale exposing (Locale, hello, helloHuman, kitten, animals, openingBrace, closingBrace, blankIsRemoved, blankIsPreserved)
+module Locale exposing (Locale, hello, helloHuman, kitten, animals, openingBrace, closingBrace, blankIsRemoved, blankIsPreserved, emails, gender)
 
 
 type alias Locale =
@@ -10,6 +10,8 @@ type alias Locale =
     , closingBrace : String
     , blankIsRemoved : String
     , blankIsPreserved : String
+    , emails : Int -> String
+    , gender : String -> String
     }
 
 
@@ -54,3 +56,13 @@ blankIsRemoved locale =
 blankIsPreserved : Locale -> String
 blankIsPreserved locale =
     locale.blankIsPreserved
+
+
+emails : Int -> Locale -> String
+emails count_ locale =
+    locale.emails count_
+
+
+gender : String -> Locale -> String
+gender gender_ locale =
+    locale.gender gender_

@@ -26,7 +26,7 @@ locale : String -> List Parser.Expression -> Locale
 locale output entries =
     Locale
         { output = output
-        , entries = List.filterMap generateEntry entries
+        , entries = List.filterMap (generateEntry (langCode output)) entries
         }
 
 
@@ -48,14 +48,14 @@ interface output (Locale { entries }) =
         |> String.join "\n\n\n"
 
 
-generateEntry : Parser.Expression -> Maybe Entry
-generateEntry parserEntry =
+generateEntry : String -> Parser.Expression -> Maybe Entry
+generateEntry lang parserEntry =
     case parserEntry of
         Parser.Term id patterns_ _ ->
-            Just ( id, Function <| Function.fromPatterns id patterns_ )
+            Just ( id, Function <| Function.fromPatterns lang id patterns_ )
 
         Parser.Message id patterns_ ->
-            Just ( id, Function <| Function.fromPatterns id patterns_ )
+            Just ( id, Function <| Function.fromPatterns lang id patterns_ )
 
         Parser.MessageWithAttributes id attrs ->
             Just ( id, Attributes <| Record.fromAttributes attrs )
@@ -66,13 +66,28 @@ generateEntry parserEntry =
 
 toString : Locale -> ( String, String )
 toString (Locale { output, entries }) =
-    ( output
-    , [ "module " ++ outputToModuleName output ++ " exposing (locale)"
-      , localeImplementation entries
-      , helperFunctions entries
-      ]
-        |> String.join "\n\n\n"
-    )
+    let
+        helpers =
+            helperFunctions entries
+
+        moduleLine =
+            "module " ++ outputToModuleName output ++ " exposing (locale)"
+
+        parts =
+            if String.contains "Plural." helpers then
+                [ moduleLine
+                , "import Fluent.Plural as Plural"
+                , localeImplementation entries
+                , helpers
+                ]
+
+            else
+                [ moduleLine
+                , localeImplementation entries
+                , helpers
+                ]
+    in
+    ( output, String.join "\n\n\n" parts )
 
 
 localeImplementation : List Entry -> String
@@ -187,6 +202,35 @@ outputToModuleName output =
         |> String.split "/"
         |> List.map Case.toCamelCaseUpper
         |> String.join "."
+
+
+langCode : String -> String
+langCode output =
+    (if String.endsWith ".elm" output then
+        String.dropRight 4 output
+
+     else
+        output
+    )
+        |> String.split "/"
+        |> List.reverse
+        |> List.head
+        |> Maybe.withDefault output
+        |> String.toLower
+        |> nameToCode
+
+
+nameToCode : String -> String
+nameToCode name =
+    case name of
+        "english" ->
+            "en"
+
+        "spanish" ->
+            "es"
+
+        _ ->
+            name
 
 
 translateFunctions : List Entry -> String

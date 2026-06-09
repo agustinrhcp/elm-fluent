@@ -13,7 +13,7 @@
   "scripts": {
     "build": "cd generator && npx elm make src/Main.elm --optimize --output=dist/elm.js",
     "test": "cd generator && npx elm-test",
-    "prepublishOnly": "npm run build"
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "elm": "0.19.1-6",

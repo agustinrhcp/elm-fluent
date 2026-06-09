@@ -1,6 +1,9 @@
 module Locale.English exposing (locale)
 
 
+import Fluent.Plural as Plural
+
+
 locale :
     { hello : String
     , helloHuman : String -> String
@@ -10,6 +13,8 @@ locale :
     , closingBrace : String
     , blankIsRemoved : String
     , blankIsPreserved : String
+    , emails : Int -> String
+    , gender : String -> String
     }
 locale = 
     { hello = hello
@@ -20,6 +25,8 @@ locale =
     , closingBrace = closingBrace
     , blankIsRemoved = blankIsRemoved
     , blankIsPreserved = blankIsPreserved
+    , emails = emails
+    , gender = gender
     }
 
 
@@ -56,3 +63,31 @@ blankIsRemoved =
 blankIsPreserved : String
 blankIsPreserved =
     "    " ++ "This message starts with 4 spaces."
+
+
+emails : Int -> String
+emails count_ =
+    case count_ of
+        0 ->
+            "You have no unread emails."
+
+        _ ->
+            case Plural.en count_ of
+                Plural.One ->
+                    "You have one unread email."
+
+                _ ->
+                    "You have " ++ String.fromInt count_ ++ " unread emails."
+
+
+gender : String -> String
+gender gender_ =
+    case gender_ of
+        "male" ->
+            "He"
+
+        "female" ->
+            "She"
+
+        _ ->
+            "They"

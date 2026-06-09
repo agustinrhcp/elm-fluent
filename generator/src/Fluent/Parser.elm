@@ -3,6 +3,8 @@ module Fluent.Parser exposing
     , Expression(..)
     , Pattern(..)
     , Placeable(..)
+    , Variant(..)
+    , VariantKey(..)
     , parse
     )
 
@@ -32,6 +34,16 @@ type Placeable
     | VariableReference Identifier
     | Quoted String
     | TermAttributeReference Identifier Identifier
+    | Select Placeable (List Variant)
+
+
+type Variant
+    = Variant VariantKey (List Pattern) Bool
+
+
+type VariantKey
+    = IdentKey String
+    | NumberKey String
 
 
 type Attribute
@@ -113,32 +125,143 @@ term =
 
 placeable : Parser Pattern
 placeable =
-    Parser.succeed Placeable
+    Parser.succeed identity
         |. Parser.symbol "{"
         |. Parser.spaces
-        |= Parser.oneOf
-            [ Parser.succeed VariableReference
-                |. Parser.symbol "$"
-                |= identifier
-            , Parser.succeed (\identifier_ fn -> fn identifier_)
-                |. Parser.symbol "-"
-                |= identifier
-                |= Parser.oneOf
-                    [ Parser.succeed (\attr -> \identifier_ -> TermAttributeReference identifier_ attr)
-                        |. Parser.symbol "."
-                        |= identifier
-                    , Parser.succeed TermReference
+        |= inlineExpression
+        |> Parser.andThen
+            (\expr ->
+                Parser.oneOf
+                    [ Parser.succeed (Select expr)
+                        |. Parser.backtrackable Parser.spaces
+                        |. Parser.symbol "->"
+                        |= variantList
+                        |. Parser.spaces
+                        |. Parser.symbol "}"
+                    , Parser.succeed expr
+                        |. Parser.spaces
+                        |. Parser.symbol "}"
                     ]
-            , Parser.succeed TermReference
-                |. Parser.symbol "-"
-                |= identifier
-            , Parser.succeed MessageReference
-                |= identifier
-            , Parser.succeed Quoted
-                |= quoted
+            )
+        |> Parser.map Placeable
+
+
+inlineExpression : Parser Placeable
+inlineExpression =
+    Parser.oneOf
+        [ Parser.succeed VariableReference
+            |. Parser.symbol "$"
+            |= identifier
+        , Parser.succeed (\identifier_ fn -> fn identifier_)
+            |. Parser.symbol "-"
+            |= identifier
+            |= Parser.oneOf
+                [ Parser.succeed (\attr -> \identifier_ -> TermAttributeReference identifier_ attr)
+                    |. Parser.symbol "."
+                    |= identifier
+                , Parser.succeed TermReference
+                ]
+        , Parser.succeed MessageReference
+            |= identifier
+        , Parser.succeed Quoted
+            |= quoted
+        ]
+
+
+variantList : Parser (List Variant)
+variantList =
+    Parser.loop [] variantListHelp
+        |> Parser.andThen
+            (\variants ->
+                case List.length (List.filter isDefaultVariant variants) of
+                    1 ->
+                        Parser.succeed variants
+
+                    _ ->
+                        Parser.problem "A select expression needs exactly one default variant"
+            )
+
+
+variantListHelp : List Variant -> Parser (Step (List Variant) (List Variant))
+variantListHelp revVariants =
+    Parser.oneOf
+        [ Parser.succeed (\v -> Loop (v :: revVariants))
+            |= variant
+        , Parser.succeed ()
+            |> Parser.map (\_ -> Done (List.reverse revVariants))
+        ]
+
+
+variant : Parser Variant
+variant =
+    Parser.succeed (\isDefault key pats -> Variant key pats isDefault)
+        |. Parser.backtrackable variantPrefix
+        |= Parser.oneOf
+            [ Parser.succeed True |. Parser.symbol "*"
+            , Parser.succeed False
             ]
-        |. Parser.spaces
-        |. Parser.symbol "}"
+        |. Parser.symbol "["
+        |. inlineSpaces
+        |= variantKey
+        |. inlineSpaces
+        |. Parser.symbol "]"
+        |. inlineSpaces
+        |= variantPattern
+
+
+variantPrefix : Parser ()
+variantPrefix =
+    Parser.succeed ()
+        |. inlineSpaces
+        |. reqNewline
+        |. inlineSpaces
+
+
+variantKey : Parser VariantKey
+variantKey =
+    Parser.oneOf
+        [ Parser.map NumberKey number
+        , Parser.map IdentKey identifier
+        ]
+
+
+variantPattern : Parser (List Pattern)
+variantPattern =
+    Parser.loop [] variantPatternHelp
+
+
+variantPatternHelp : List Pattern -> Parser (Step (List Pattern) (List Pattern))
+variantPatternHelp revPatterns =
+    Parser.oneOf
+        [ Parser.succeed (\pat -> Loop (pat :: revPatterns))
+            |= pattern
+        , Parser.succeed ()
+            |> Parser.map (\_ -> Done (List.reverse revPatterns))
+        ]
+
+
+isDefaultVariant : Variant -> Bool
+isDefaultVariant (Variant _ _ isDefault) =
+    isDefault
+
+
+number : Parser String
+number =
+    Parser.getChompedString
+        (Parser.succeed ()
+            |. Parser.oneOf
+                [ Parser.chompIf (\c -> c == '-')
+                , Parser.succeed ()
+                ]
+            |. Parser.chompIf Char.isDigit
+            |. Parser.chompWhile Char.isDigit
+            |. Parser.oneOf
+                [ Parser.succeed ()
+                    |. Parser.chompIf (\c -> c == '.')
+                    |. Parser.chompWhile Char.isDigit
+                , Parser.succeed ()
+                ]
+        )
 
 
 identifier : Parser Identifier
